@@ -1,6 +1,8 @@
 'use server'
 
 import type { PointOfInterest } from '../hooks/useCityData';
+import { getGeminiErrorMessage } from '../gemini';
+import { fetchGeminiCityData } from '../services/geminiCityData';
 
 export interface CityDataResponse {
   loading: boolean;
@@ -15,45 +17,28 @@ export interface CityDataResponse {
   stays: PointOfInterest[];
 }
 
+function normalizePointsOfInterest(items: unknown): PointOfInterest[] {
+  if (!Array.isArray(items)) {
+    return [];
+  }
+
+  return items.map((item, index) => {
+    const value = item as Partial<PointOfInterest> & Record<string, unknown>;
+    return {
+      id: String(value.id ?? value.name ?? `poi-${index}`),
+      name: String(value.name ?? "Unknown"),
+      description: typeof value.description === 'string' ? value.description : undefined,
+      website: typeof value.website === 'string' ? value.website : undefined,
+      googleMapsLink: typeof value.googleMapsLink === 'string' ? value.googleMapsLink : undefined,
+      geoCode: value.geoCode as PointOfInterest['geoCode'] | undefined,
+    };
+  });
+}
+
 export async function getCityData(locationName: string): Promise<CityDataResponse> {
   try {
-    // Construct the base URL properly
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 
-                   (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
-    
     console.log('getCityData called with:', locationName);
-    console.log('Base URL:', baseUrl);
-    console.log('Full API URL:', `${baseUrl}/api/gemini`);
-    
-    const response = await fetch(`${baseUrl}/api/gemini`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ locationQuery: locationName }),
-    });
-
-    console.log('Response status:', response.status);
-    console.log('Response statusText:', response.statusText);
-
-    if (!response.ok) {
-      // Get response body for debugging
-      let errorBody;
-      try {
-        errorBody = await response.text();
-        console.log('Error response body:', errorBody);
-      } catch (e) {
-        console.log('Could not read error response body');
-      }
-      
-      throw new Error(`API error: ${response.status} - ${response.statusText} - ${errorBody || 'No error details'}`);
-    }
-
-    const data = await response.json();
-
-    if (data.error) {
-      throw new Error(data.error);
-    }
+    const data = await fetchGeminiCityData(locationName);
 
     return {
       loading: false,
@@ -63,15 +48,15 @@ export async function getCityData(locationName: string): Promise<CityDataRespons
       region: data.region,
       state: data.state,
       cityDescription: data.cityDescription,
-      attractions: data.attractions || [],
-      kitchens: data.kitchens || [],
-      stays: data.stays || [],
+      attractions: normalizePointsOfInterest(data.attractions),
+      kitchens: normalizePointsOfInterest(data.kitchens),
+      stays: normalizePointsOfInterest(data.stays),
     };
   } catch (error: any) {
     console.error('Error fetching city data:', error);
     return {
       loading: false,
-      error: error.message || 'Failed to fetch POI data',
+      error: getGeminiErrorMessage(error) || error.message || 'Failed to fetch POI data',
       attractions: [],
       kitchens: [],
       stays: [],

@@ -1,6 +1,13 @@
 export const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash-lite";
 
 export function getGeminiErrorMessage(error: any): string {
+  if (error?.status === 503) {
+    return [
+      "Gemini is temporarily unavailable because the model is under high demand.",
+      "Please try again in a moment."
+    ].join(" ");
+  }
+
   if (error?.status === 401) {
     return "Gemini API authentication failed. Please verify your API key.";
   }
@@ -15,4 +22,8 @@ export function getGeminiErrorMessage(error: any): string {
   }
 
   return `Gemini API error: ${error?.message || "Unknown error"}`;
+}
+
+export function isTemporaryGeminiError(error: any): boolean {
+  return error?.status === 503;
 }

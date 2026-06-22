@@ -9,7 +9,7 @@ import { MapPin, Utensils, Hotel, Star, ExternalLink, Loader2, Activity, Bot } f
 import { Header } from "@/components/header/header"
 import { useState, useRef, useLayoutEffect } from "react"
 import { AIAssistantModal } from "@/components/shared/ai-assistant-modal"
-import { useCityData, type Coordinates } from "@/lib/hooks/useCityData"
+import type { Coordinates, PointOfInterest } from "@/lib/hooks/useCityData"
 import { CitySearch } from "@/components/shared/city-search"
 import { motion, AnimatePresence } from "framer-motion"
 
@@ -48,6 +48,9 @@ interface CityPageData {
   image: string;
   imageAttribution?: string; // For Google Places photo attribution
   coordinates: Coordinates | null;
+  attractions: PointOfInterest[];
+  kitchens: PointOfInterest[];
+  stays: PointOfInterest[];
 }
 
 interface DynamicCityContentProps {
@@ -71,7 +74,7 @@ const tabContentVariants = {
 
 export function DynamicCityContent({ cityPageData }: DynamicCityContentProps) {
   const [isAIAssistantOpen, setIsAIAssistantOpen] = useState(false)
-  const { loading, error, attractions, kitchens, stays, cityName: hookCityName, country: hookCountry, cityDescription: hookCityDescription } = useCityData(cityPageData.coordinates, cityPageData.name)
+  const { attractions, kitchens, stays } = cityPageData
 
   // NEW: State for animated tabs
   const [currentTabValue, setCurrentTabValue] = useState(tabsConfig[0].value)
@@ -93,9 +96,9 @@ export function DynamicCityContent({ cityPageData }: DynamicCityContentProps) {
   // Calculate animation direction
   const direction = getTabIndex(currentTabValue) - getTabIndex(previousTabValue)
 
-  const displayName = hookCityName || cityPageData.name
-  const displayCountry = hookCountry || cityPageData.country
-  const displayDescription = hookCityDescription || cityPageData.description
+  const displayName = cityPageData.name
+  const displayCountry = cityPageData.country
+  const displayDescription = cityPageData.description
   const { image } = cityPageData
 
   // NEW: useLayoutEffect for calculating underline position
@@ -188,19 +191,6 @@ export function DynamicCityContent({ cityPageData }: DynamicCityContentProps) {
 
   const activeTabConfig = tabsConfig.find(tab => tab.value === currentTabValue);
 
-  if (loading && !cityPageData.coordinates) {
-    return (
-      <div className="flex justify-center items-center h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 dark:from-blue-950/20 dark:via-gray-900 dark:to-purple-950/20">
-        <div className="text-center space-y-4">
-          <div className="p-6 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 mx-auto w-fit">
-            <Loader2 className="h-12 w-12 animate-spin text-white" />
-          </div>
-          <span className="text-xl font-semibold text-gray-700 dark:text-gray-300">Loading city information...</span>
-        </div>
-      </div>
-    )
-  }
-
   return (
     <main className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-100 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950 custom-scrollbar">
       {/* Header */}
@@ -268,19 +258,6 @@ export function DynamicCityContent({ cityPageData }: DynamicCityContentProps) {
         </div>
       </section>
 
-      {error && (
-        <section className="py-12">
-          <div className="container mx-auto px-4">
-            <div className="max-w-2xl mx-auto">
-              <div className="bg-gradient-to-r from-red-50 to-pink-50 dark:from-red-950/20 dark:to-pink-950/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 px-6 py-4 rounded-2xl relative shadow-lg backdrop-blur-sm">
-                <strong className="font-bold">Error:</strong>
-                <span className="block sm:inline"> {error}</span>
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
-
       {/* Tabs Section */}
       <section className="py-12 ">
         <div className="container px-4 mx-auto py-8">
@@ -329,17 +306,7 @@ export function DynamicCityContent({ cityPageData }: DynamicCityContentProps) {
               })}
             </TabsList>
 
-            {loading ? (
-              <div className="flex justify-center items-center h-64">
-                <div className="text-center space-y-4">
-                  <div className="p-4 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 mx-auto w-fit">
-                    <Loader2 className="h-8 w-8 animate-spin text-white" />
-                  </div>
-                  <span className="text-lg font-medium text-gray-700 dark:text-gray-300">Loading points of interest...</span>
-                </div>
-              </div>
-            ) : (
-              <AnimatePresence mode="wait">
+            <AnimatePresence mode="wait">
                 {/* Attractions Tab */}
                 <TabsContent 
                   key="attractions-tab"
@@ -606,8 +573,7 @@ export function DynamicCityContent({ cityPageData }: DynamicCityContentProps) {
                     )}
                   </motion.div>
                 </TabsContent>
-              </AnimatePresence>
-            )}
+            </AnimatePresence>
           </Tabs>
         </div>
       </section>
