@@ -5,6 +5,7 @@ import type { Coordinates } from "@/lib/hooks/useCityData"
 import { getCachedResponse, setCachedResponse } from '@/lib/cityCache'
 import { getCityData } from "@/lib/actions/getCityData"
 import { getCityPhotoWithFallback } from '@/lib/services/googlePlaces'
+import { getLocationQueryFromSlug } from "@/lib/locationSlug"
 
 // Define the structure for individual items (attractions, kitchens, stays)
 interface PlaceItem {
@@ -99,8 +100,8 @@ export default async function CityPage({ params, searchParams }: {
   const { slug } = await params;
   const { name: originalName } = await searchParams;
   
-  // Use the original name for API calls if available, otherwise fall back to slug
-  const locationQuery = originalName || slug;
+  // Use the original name when available; otherwise convert the URL slug back into a readable place query.
+  const locationQuery = originalName || getLocationQueryFromSlug(slug);
   
   // Use the server action to fetch city data
   const cityData = await getCityData(locationQuery);
@@ -139,4 +140,3 @@ export default async function CityPage({ params, searchParams }: {
 
   return <DynamicCityContent cityPageData={finalCityPageData} />;
 }
-
